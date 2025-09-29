@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <title>Document</title>
+</head>
+<body>
+    <form id="getLocationName">
+        <span>Enter a location</span>
+        <input type="text" id="locationName">
+        <button type="submit">Enter</button>
+    </form>
+
+    <div id="container" class="flex-col"></div>
+    <div class="flex justify-center items-center">
+        <div class="w-1/2" style="aspect-ratio: 2/1;">
+             <canvas id="myChart" ></canvas>
+        </div>
+    </div>
+    <script type="module" src="./index.js"></script>
+</body>
+</html>
