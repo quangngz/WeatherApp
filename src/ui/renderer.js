@@ -1,111 +1,70 @@
+import { Day } from './Day.js';
 
-
-function formatTimeFromEpoch(epoch) {
-  try {
-    return new Date(epoch * 1000).toLocaleString();
-  } catch (e) {
-    return epoch;
-  }
-}
-
-
-function createHourlyList(hours) {
-    let hourlyList = []; 
-    hours.forEach(h => {
-        let time = formatTimeFromEpoch(h.datetimeEpoch); 
-        let temp = h.temp;
-        let newPoint = {x: time, y: temp}
-        hourlyList.push(newPoint); 
-    });
-    return hourlyList; 
-}
-let myChart = null; 
-function drawDayDraph(dataset, idx) {
-    const ctx = document.getElementById("myChart").getContext("2d");
-
-    // Destroy chart and redraw
-    if (myChart) {
-        myChart.destroy();
-        myChart = null;
-    }
-
-    myChart = new Chart(ctx, {
-        type: "line",
-        data: {
-            datasets: [{
-                label: "Temperature",
-                data: dataset[idx],
-                borderColor: "blue",
-                fill: false
-            }]
-        }
-    });
-}
-
-function displayDayCard(day, idx) {
-    const newDayCard = document.createElement("div");
-    newDayCard.className = "flex-shrink-0 w-44 bg-white text-slate-800 p-4 rounded-lg shadow mr-3 flex flex-col";
-
-    let min_temp = day.tempmin;
-    let max_temp = day.tempmax;
-    let temp = day.temp;
-
-    // Title
-    const title = document.createElement("div");
-    title.textContent = idx === 0 ? "Today" : "Day " + idx;
-    title.className = "font-bold mb-2";
-
-    // Temperature bar wrapper
-    const barWrapper = document.createElement("div");
-    barWrapper.className = "relative h-2 bg-gray-600 rounded-full";
-
-    // Full range bar (already styled via bg-gray-600)
-
-    // Current temp marker
-    const marker = document.createElement("div");
-    const percentage = ((temp - min_temp) / (max_temp - min_temp)) * 100; // map to %
-    marker.className = "absolute top-0 h-2 bg-yellow-300 rounded-full";
-    marker.style.left = `${percentage}%`;
-    marker.style.transform = "translateX(-50%)";
-    marker.style.width = "6px"; // small dot/line
-
-    // Min/Max labels
-    const labels = document.createElement("div");
-    labels.className = "flex justify-between text-xs mt-2 text-gray-600";
-    labels.innerHTML = `<span>${min_temp}°</span><span>${max_temp}°</span>`;
-
-    barWrapper.appendChild(marker);
-    newDayCard.appendChild(title);
-    newDayCard.appendChild(barWrapper);
-    newDayCard.appendChild(labels);
-
-    return newDayCard;
-}
 
 export function displayWeatherInfo(response) {
-    const container = document.getElementById("container"); 
-    let address = response.address;
-    let addressDiv = document.createElement("h3"); 
-    addressDiv.textContent = address; 
-    container.appendChild(addressDiv); 
+    // location header (centered h1 with current temp + description)
+    const headerContainer = document.getElementById("location-header");
+    headerContainer.innerHTML = "";
 
-    const horizontalSlider = document.createElement("div"); 
-    horizontalSlider.className = "w-full overflow-x-auto";
+    const address = response.address ?? '';
+    const todayInput = response.days?.[0] ?? null;
 
-    let days = response.days; 
-    let daysDiv = document.createElement("div");
-    daysDiv.className = "flex gap-3 p-2 flex-nowrap items-stretch";
+    const titleEl = document.createElement('div');
+    titleEl.className = 'text-center';
+    const h1 = document.createElement('h1');
+    h1.className = 'text-2xl font-bold';
+    const tempText = todayInput?.temp ? ` — ${todayInput.temp}°` : '';
+    const descText = todayInput?.icon ? ` · ${todayInput.icon}` : '';
+    h1.textContent = `${address}${tempText}${descText}`;
+    titleEl.appendChild(h1);
+    headerContainer.appendChild(titleEl);
 
-    let dataset = [];
-    days.forEach((day, index) => {
-        let hours = day.hours; 
-        dataset.push(createHourlyList(hours));  
-        let newDayCard = displayDayCard(day, index);
-        newDayCard.addEventListener("click", () => drawDayDraph(dataset, index)); 
-        daysDiv.appendChild(newDayCard); 
+    // hours container (horizontal scroll)
+    const hoursContainer = document.getElementById("hours-container");
+    hoursContainer.innerHTML = "";
+    hoursContainer.className = "w-full overflow-x-auto p-2";
+    const hoursRow = document.createElement('div');
+    hoursRow.className = "flex gap-2 items-start";
+    hoursContainer.appendChild(hoursRow);
+
+    // days list (left column)
+    const daysList = document.getElementById("days-list");
+    daysList.innerHTML = "";
+    daysList.className = " bg-white rounded shadow p-3 overflow-y-auto";
+
+    // create Day instances
+    const dayObjects = (response.days ?? []).map(d => new Day(d));
+
+    // helper to render hours row for a selected Day
+    function renderHoursForDay(dayObj) {
+      hoursRow.innerHTML = "";
+      dayObj.hourList.forEach(hour => {
+        const hourEl = hour.createHourDiv();
+        hoursRow.appendChild(hourEl);
+      });
+    }
+
+    // populate left days list and wire click handlers
+    dayObjects.forEach((dayObj, idx) => {
+      const card = dayObj.displayDayCard(dayObj.dayInput);
+      card.classList.add('cursor-pointer');
+      card.addEventListener('click', () => {
+        // update header to reflect selected day
+        const selTemp = dayObj.dayInput?.temp ?? '';
+        const selIcon = dayObj.dayInput?.icon ?? '';
+        h1.textContent = `${address} — ${selTemp}° ${selIcon}`;
+        // render hours and metadata + chart
+        renderHoursForDay(dayObj);
+        dayObj.showDetailDayInfo();
+      });
+      daysList.appendChild(card);
     });
 
-    horizontalSlider.appendChild(daysDiv);
-    container.appendChild(horizontalSlider);
-
+    // Default: select day 0 if present
+    if (dayObjects.length > 0) {
+      const first = dayObjects[0];
+      // initial header already uses day0, ensure hours and chart shown
+      renderHoursForDay(first);
+      first.showDetailDayInfo();
+    }
 }
